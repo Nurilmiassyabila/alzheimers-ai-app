@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: alzheimers-ai-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://your-frontend-domain.vercel.app
+      - key: APP_ENV
+        value: production
+    healthCheckPath: /

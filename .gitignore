@@ -1,0 +1,49 @@
+# ── Python ──────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+*.egg
+
+# ── Environment variables ────────────────────────
+.env
+.env.local
+.env.production
+!.env.example
+
+# ── OS ──────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+
+# ── IDE ─────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Logs ────────────────────────────────────────
+*.log
+logs/
+
+# ── Data (large raw files) ───────────────────────
+# Uncomment if you don't want to track training data in git:
+# backend/data/*.csv
+
+# ── Node (just in case) ─────────────────────────
+node_modules/
+.npm

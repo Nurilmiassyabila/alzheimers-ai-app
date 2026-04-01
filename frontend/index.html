@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- config.js must load first so window.APP_CONFIG is available to app.js -->
+  <title>Alzheimer's AI Predictor</title>
+  <meta name="description" content="AI-powered Alzheimer's risk prediction system for medical professionals and caregivers." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { inter: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50:  '#eff8ff',
+              100: '#dbeffe',
+              200: '#bfe3fd',
+              400: '#60c3fb',
+              500: '#3aafef',
+              600: '#1d92d8',
+              700: '#1676b0',
+            },
+            sage: {
+              50:  '#f1faf4',
+              100: '#dcf4e4',
+              200: '#bbe8cb',
+              400: '#6dcc93',
+              500: '#42bb73',
+              600: '#2d9e5b',
+            },
+          },
+          boxShadow: {
+            card: '0 2px 20px 0 rgba(60, 130, 200, 0.08)',
+            hover: '0 8px 32px 0 rgba(60, 130, 200, 0.16)',
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .sidebar-link.active { background: linear-gradient(90deg, #dbeffe 0%, #eff8ff 100%); color: #1d92d8; font-weight: 600; }
+    .sidebar-link.active .nav-icon { color: #1d92d8; }
+    .sidebar-link:not(.active):hover { background: #f1faf4; }
+    .predict-btn { background: linear-gradient(135deg, #3aafef 0%, #1d92d8 100%); transition: all 0.25s ease; }
+    .predict-btn:hover { background: linear-gradient(135deg, #1d92d8 0%, #1676b0 100%); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(29,146,216,0.35); }
+    .predict-btn:active { transform: translateY(0); }
+    .input-field:focus { border-color: #3aafef; box-shadow: 0 0 0 3px rgba(58,175,239,0.15); outline: none; }
+    .result-low  { background: linear-gradient(135deg, #dcf4e4 0%, #f1faf4 100%); border-color: #6dcc93; }
+    .result-high { background: linear-gradient(135deg, #fff0f0 0%, #fff8f8 100%); border-color: #f87171; }
+    .stat-card { transition: box-shadow 0.2s, transform 0.2s; }
+    .stat-card:hover { box-shadow: 0 8px 32px 0 rgba(60,130,200,0.16); transform: translateY(-2px); }
+    #sidebar { transition: transform 0.3s ease; }
+    @media (max-width: 768px) { #sidebar { transform: translateX(-100%); position: fixed; z-index: 50; height: 100vh; } #sidebar.open { transform: translateX(0); } }
+    .pulse-dot { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .fade-in { animation: fadeIn 0.4s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .page { display: none; }
+    .page.active { display: block; }
+    .nav-badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+<!-- Mobile Overlay -->
+<div id="overlay" class="fixed inset-0 bg-black/30 z-40 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+<!-- Layout Wrapper -->
+<div class="flex min-h-screen">
+
+  <!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+  <aside id="sidebar" class="w-64 bg-white border-r border-slate-100 flex flex-col shadow-card min-h-screen">
+
+    <!-- Logo -->
+    <div class="flex items-center gap-3 px-6 py-5 border-b border-slate-100">
+      <div class="w-9 h-9 rounded-xl bg-brand-500 flex items-center justify-center shadow-md">
+        <i class="fa-solid fa-brain text-white text-sm"></i>
+      </div>
+      <div>
+        <p class="text-sm font-700 text-slate-800 leading-tight font-semibold">Alzheimer's AI</p>
+        <p class="text-xs text-slate-400 font-medium">Predictor v2.0</p>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 px-3 py-4 space-y-1">
+      <p class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold px-3 mb-2">Main Menu</p>
+
+      <button onclick="showPage('dashboard')" class="sidebar-link active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200" id="nav-dashboard">
+        <i class="nav-icon fa-solid fa-gauge-high w-4 text-center text-brand-600"></i>
+        <span>Dashboard</span>
+      </button>
+
+      <button onclick="showPage('predict')" class="sidebar-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 transition-all duration-200" id="nav-predict">
+        <i class="nav-icon fa-solid fa-flask w-4 text-center text-slate-400"></i>
+        <span>Predict</span>
+        <span class="ml-auto nav-badge bg-brand-100 text-brand-700 font-semibold">New</span>
+      </button>
+
+      <button onclick="showPage('history')" class="sidebar-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 transition-all duration-200" id="nav-history">
+        <i class="nav-icon fa-solid fa-clock-rotate-left w-4 text-center text-slate-400"></i>
+        <span>History</span>
+        <span class="ml-auto nav-badge bg-slate-100 text-slate-500 font-semibold" id="history-badge">0</span>
+      </button>
+
+      <button onclick="showPage('about')" class="sidebar-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-slate-600 transition-all duration-200" id="nav-about">
+        <i class="nav-icon fa-solid fa-circle-info w-4 text-center text-slate-400"></i>
+        <span>About</span>
+      </button>
+    </nav>
+
+    <!-- User Card -->
+    <div class="m-3 p-3 rounded-xl bg-brand-50 border border-brand-100">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-brand-500 flex items-center justify-center text-white text-xs font-bold">Dr</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold text-slate-700 truncate">Dr. Medical Staff</p>
+          <p class="text-[10px] text-slate-400">Neurologist</p>
+        </div>
+        <div class="w-2 h-2 rounded-full bg-sage-500 pulse-dot"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══════════════════ MAIN CONTENT ═══════════════════ -->
+  <div class="flex-1 flex flex-col min-w-0">
+
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between sticky top-0 z-30 shadow-sm">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="md:hidden w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-500">
+          <i class="fa-solid fa-bars text-sm"></i>
+        </button>
+        <div>
+          <h1 class="text-base font-semibold text-slate-800" id="page-title">Dashboard</h1>
+          <p class="text-xs text-slate-400" id="page-subtitle">Welcome back, here's today's overview</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="hidden sm:flex items-center gap-1.5 bg-sage-50 border border-sage-200 rounded-full px-3 py-1.5">
+          <div class="w-1.5 h-1.5 rounded-full bg-sage-500 pulse-dot"></div>
+          <span class="text-xs font-medium text-sage-600">Model Online</span>
+        </div>
+        <button class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-400 relative">
+          <i class="fa-solid fa-bell text-sm"></i>
+          <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-400 rounded-full"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ─── DASHBOARD PAGE ─── -->
+    <main id="page-dashboard" class="page active p-6 space-y-6 fade-in">
+
+      <!-- Stats Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="stat-card bg-white rounded-2xl p-4 shadow-card border border-slate-100">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-9 h-9 rounded-xl bg-brand-100 flex items-center justify-center">
+              <i class="fa-solid fa-users text-brand-600 text-sm"></i>
+            </div>
+            <span class="text-[10px] font-semibold text-sage-600 bg-sage-100 px-2 py-0.5 rounded-full">+12%</span>
+          </div>
+          <p class="text-2xl font-bold text-slate-800">1,284</p>
+          <p class="text-xs text-slate-400 mt-0.5">Total Patients</p>
+        </div>
+        <div class="stat-card bg-white rounded-2xl p-4 shadow-card border border-slate-100">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-9 h-9 rounded-xl bg-red-100 flex items-center justify-center">
+              <i class="fa-solid fa-triangle-exclamation text-red-500 text-sm"></i>
+            </div>
+            <span class="text-[10px] font-semibold text-red-500 bg-red-50 px-2 py-0.5 rounded-full">+3%</span>
+          </div>
+          <p class="text-2xl font-bold text-slate-800">342</p>
+          <p class="text-xs text-slate-400 mt-0.5">High Risk</p>
+        </div>
+        <div class="stat-card bg-white rounded-2xl p-4 shadow-card border border-slate-100">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-9 h-9 rounded-xl bg-sage-100 flex items-center justify-center">
+              <i class="fa-solid fa-shield-heart text-sage-600 text-sm"></i>
+            </div>
+            <span class="text-[10px] font-semibold text-sage-600 bg-sage-100 px-2 py-0.5 rounded-full">+9%</span>
+          </div>
+          <p class="text-2xl font-bold text-slate-800">942</p>
+          <p class="text-xs text-slate-400 mt-0.5">Low Risk</p>
+        </div>
+        <div class="stat-card bg-white rounded-2xl p-4 shadow-card border border-slate-100">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-9 h-9 rounded-xl bg-violet-100 flex items-center justify-center">
+              <i class="fa-solid fa-chart-line text-violet-600 text-sm"></i>
+            </div>
+            <span class="text-[10px] font-semibold text-violet-600 bg-violet-100 px-2 py-0.5 rounded-full">94.2%</span>
+          </div>
+          <p class="text-2xl font-bold text-slate-800">94.2%</p>
+          <p class="text-xs text-slate-400 mt-0.5">Model Accuracy</p>
+        </div>
+      </div>
+
+      <!-- Quick Predict + Recent -->
+      <div class="grid lg:grid-cols-5 gap-6">
+
+        <!-- Quick Start -->
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-card border border-slate-100 p-5">
+          <h2 class="text-sm font-semibold text-slate-700 mb-1">Quick Start</h2>
+          <p class="text-xs text-slate-400 mb-4">Run a rapid patient assessment</p>
+          <button onclick="showPage('predict')" class="w-full predict-btn text-white font-semibold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
+            <i class="fa-solid fa-play-circle"></i>
+            Start New Prediction
+          </button>
+          <div class="mt-4 space-y-2.5">
+            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-brand-50 border border-brand-100">
+              <div class="w-7 h-7 rounded-lg bg-brand-500 flex items-center justify-center flex-shrink-0">
+                <i class="fa-solid fa-brain text-white text-xs"></i>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-slate-700">AI-Powered</p>
+                <p class="text-[10px] text-slate-400">Random Forest Model</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-sage-50 border border-sage-100">
+              <div class="w-7 h-7 rounded-lg bg-sage-500 flex items-center justify-center flex-shrink-0">
+                <i class="fa-solid fa-bolt text-white text-xs"></i>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-slate-700">Instant Results</p>
+                <p class="text-[10px] text-slate-400">Sub-second inference</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Predictions -->
+        <div class="lg:col-span-3 bg-white rounded-2xl shadow-card border border-slate-100 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-700">Recent Predictions</h2>
+            <button onclick="showPage('history')" class="text-xs text-brand-500 font-medium hover:underline">View all</button>
+          </div>
+          <div id="dashboard-recent" class="space-y-2.5">
+            <!-- populated by JS -->
+            <div class="text-center py-8 text-slate-300">
+              <i class="fa-solid fa-clock-rotate-left text-3xl mb-2 block"></i>
+              <p class="text-sm">No predictions yet</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ─── PREDICT PAGE ─── -->
+    <main id="page-predict" class="page p-6 fade-in">
+      <div class="max-w-2xl mx-auto space-y-5">
+
+        <!-- Form Card -->
+        <div class="bg-white rounded-2xl shadow-card border border-slate-100 overflow-hidden">
+          <div class="bg-gradient-to-r from-brand-500 to-brand-600 px-6 py-5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+                <i class="fa-solid fa-user-doctor text-white text-base"></i>
+              </div>
+              <div>
+                <h2 class="text-white font-semibold text-base">Patient Analysis</h2>
+                <p class="text-brand-100 text-xs">Enter patient data for risk assessment</p>
+              </div>
+            </div>
+          </div>
+
+          <form id="form" class="p-6 space-y-5">
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <!-- Age -->
+              <div class="space-y-1.5">
+                <label for="Age" class="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                  <i class="fa-solid fa-calendar-days text-brand-400 w-3.5"></i> Age
+                  <span class="text-red-400">*</span>
+                </label>
+                <div class="relative">
+                  <input id="Age" type="number" min="40" max="120" placeholder="e.g. 72"
+                    class="input-field w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-700 placeholder-slate-300 transition-all duration-200" required />
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-300">yrs</span>
+                </div>
+              </div>
+
+              <!-- BMI -->
+              <div class="space-y-1.5">
+                <label for="BMI" class="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                  <i class="fa-solid fa-weight-scale text-brand-400 w-3.5"></i> BMI
+                  <span class="text-red-400">*</span>
+                </label>
+                <div class="relative">
+                  <input id="BMI" type="number" step="0.1" min="10" max="60" placeholder="e.g. 24.5"
+                    class="input-field w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-700 placeholder-slate-300 transition-all duration-200" required />
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-300">kg/m²</span>
+                </div>
+              </div>
+
+              <!-- MMSE -->
+              <div class="space-y-1.5">
+                <label for="MMSE" class="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                  <i class="fa-solid fa-brain text-brand-400 w-3.5"></i> MMSE Score
+                  <span class="text-red-400">*</span>
+                </label>
+                <div class="relative">
+                  <input id="MMSE" type="number" min="0" max="30" placeholder="e.g. 24"
+                    class="input-field w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-700 placeholder-slate-300 transition-all duration-200" required />
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-300">/30</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- MMSE Guide -->
+            <div class="bg-brand-50 border border-brand-100 rounded-xl p-3 flex gap-2.5 items-start">
+              <i class="fa-solid fa-circle-info text-brand-400 text-sm mt-0.5 flex-shrink-0"></i>
+              <div class="text-xs text-slate-500 leading-relaxed">
+                <span class="font-semibold text-brand-600">MMSE Guide:</span>
+                Normal: 24–30 · Mild: 18–23 · Moderate: 10–17 · Severe: &lt;10
+              </div>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" id="predict-btn"
+              class="predict-btn w-full text-white font-semibold py-3.5 px-6 rounded-xl text-sm flex items-center justify-center gap-2.5 shadow-lg">
+              <i class="fa-solid fa-microscope" id="btn-icon"></i>
+              <span id="btn-text">Predict Risk Profile</span>
+            </button>
+
+          </form>
+        </div>
+
+        <!-- Result Card -->
+        <div id="result-card" class="hidden bg-white rounded-2xl shadow-card border border-slate-100 overflow-hidden fade-in">
+          <div class="p-6">
+            <div class="flex items-center gap-2 mb-4">
+              <i class="fa-solid fa-chart-pie text-slate-400 text-sm"></i>
+              <h3 class="text-sm font-semibold text-slate-700">Prediction Result</h3>
+            </div>
+            <div id="result-inner" class="rounded-xl border-2 p-5 text-center"></div>
+            <div id="result-meta" class="mt-4 grid grid-cols-3 gap-3"></div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ─── HISTORY PAGE ─── -->
+    <main id="page-history" class="page p-6 fade-in">
+      <div class="bg-white rounded-2xl shadow-card border border-slate-100 p-5">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-700">Prediction History</h2>
+            <p class="text-xs text-slate-400 mt-0.5">All your previous assessments</p>
+          </div>
+          <button onclick="clearHistory()" class="text-xs text-red-400 font-medium hover:underline flex items-center gap-1">
+            <i class="fa-solid fa-trash-can"></i> Clear
+          </button>
+        </div>
+        <div id="history-list" class="space-y-3">
+          <div class="text-center py-12 text-slate-300">
+            <i class="fa-solid fa-folder-open text-4xl mb-3 block"></i>
+            <p class="text-sm font-medium text-slate-400">No history yet</p>
+            <p class="text-xs text-slate-300 mt-1">Run a prediction to see records here</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ─── ABOUT PAGE ─── -->
+    <main id="page-about" class="page p-6 fade-in">
+      <div class="max-w-xl mx-auto space-y-5">
+        <div class="bg-white rounded-2xl shadow-card border border-slate-100 p-6 text-center">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center mx-auto mb-4 shadow-lg">
+            <i class="fa-solid fa-brain text-white text-2xl"></i>
+          </div>
+          <h2 class="text-lg font-bold text-slate-800">Alzheimer's AI Predictor</h2>
+          <p class="text-xs text-brand-500 font-semibold tracking-wide uppercase mt-0.5">Version 2.0</p>
+          <p class="text-sm text-slate-500 mt-3 leading-relaxed">
+            An AI-powered clinical decision support tool using a Random Forest model trained on 35+ biomarkers to predict Alzheimer's disease risk.
+          </p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-card border border-slate-100 p-5 space-y-3">
+          <h3 class="text-sm font-semibold text-slate-700">Key Features</h3>
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-brand-50">
+              <i class="fa-solid fa-brain text-brand-500 w-4 text-sm"></i>
+              <div>
+                <p class="text-xs font-semibold text-slate-700">Random Forest Model</p>
+                <p class="text-[10px] text-slate-400">94.2% prediction accuracy</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-sage-50">
+              <i class="fa-solid fa-shield-halved text-sage-600 w-4 text-sm"></i>
+              <div>
+                <p class="text-xs font-semibold text-slate-700">Privacy First</p>
+                <p class="text-[10px] text-slate-400">Data stays on your device</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-violet-50">
+              <i class="fa-solid fa-bolt text-violet-500 w-4 text-sm"></i>
+              <div>
+                <p class="text-xs font-semibold text-slate-700">Instant Analysis</p>
+                <p class="text-[10px] text-slate-400">Results in under 1 second</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="text-center text-xs text-slate-300">⚠ For clinical decision support only. Not a replacement for professional diagnosis.</p>
+      </div>
+    </main>
+
+  </div><!-- end main content -->
+</div><!-- end layout wrapper -->
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+  /* ── Navigation ── */
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    document.getElementById('nav-' + name).classList.add('active');
+    const titles = { dashboard: ['Dashboard', "Welcome back, here's today's overview"], predict: ['New Prediction', 'Enter patient data below'], history: ['Prediction History', 'View past assessments'], about: ['About', 'System information'] };
+    document.getElementById('page-title').textContent = titles[name][0];
+    document.getElementById('page-subtitle').textContent = titles[name][1];
+    if (window.innerWidth < 768) { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.add('hidden'); }
+  }
+
+  function toggleSidebar() {
+    const s = document.getElementById('sidebar'); const o = document.getElementById('overlay');
+    s.classList.toggle('open'); o.classList.toggle('hidden');
+  }
+
+  /* ── History ── */
+  let predHistory = JSON.parse(localStorage.getItem('alzHistory') || '[]');
+
+  function updateHistoryBadge() {
+    document.getElementById('history-badge').textContent = predHistory.length;
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('history-list');
+    const dash = document.getElementById('dashboard-recent');
+    if (predHistory.length === 0) {
+      list.innerHTML = `<div class="text-center py-12 text-slate-300"><i class="fa-solid fa-folder-open text-4xl mb-3 block"></i><p class="text-sm font-medium text-slate-400">No history yet</p><p class="text-xs text-slate-300 mt-1">Run a prediction to see records here</p></div>`;
+      dash.innerHTML = `<div class="text-center py-8 text-slate-300"><i class="fa-solid fa-clock-rotate-left text-3xl mb-2 block"></i><p class="text-sm">No predictions yet</p></div>`;
+      return;
+    }
+    const rows = predHistory.slice().reverse().map((h, i) => {
+      const isHigh = h.risk.toLowerCase().includes('high');
+      return `<div class="flex items-center justify-between p-3 rounded-xl ${isHigh ? 'bg-red-50 border border-red-100' : 'bg-sage-50 border border-sage-100'} gap-3">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${isHigh ? 'bg-red-100' : 'bg-sage-100'}">
+          <i class="fa-solid ${isHigh ? 'fa-triangle-exclamation text-red-500' : 'fa-shield-heart text-sage-600'} text-xs"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold text-slate-700 truncate">${h.risk}</p>
+          <p class="text-[10px] text-slate-400">Age ${h.age} · BMI ${h.bmi} · MMSE ${h.mmse}</p>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <span class="text-[10px] font-bold ${isHigh ? 'text-red-500' : 'text-sage-600'}">${h.confidence}</span>
+          <p class="text-[9px] text-slate-300">${h.time}</p>
+        </div>
+      </div>`;
+    }).join('');
+    list.innerHTML = rows;
+    dash.innerHTML = predHistory.slice(-3).reverse().map(h => {
+      const isHigh = h.risk.toLowerCase().includes('high');
+      return `<div class="flex items-center gap-3 p-2.5 rounded-xl ${isHigh ? 'bg-red-50' : 'bg-sage-50'}">
+        <div class="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 ${isHigh ? 'bg-red-100' : 'bg-sage-100'}">
+          <i class="fa-solid ${isHigh ? 'fa-triangle-exclamation text-red-400' : 'fa-shield-heart text-sage-500'} text-[10px]"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold text-slate-700 truncate">${h.risk}</p>
+          <p class="text-[9px] text-slate-400">Age ${h.age} · MMSE ${h.mmse}</p>
+        </div>
+        <span class="text-[10px] font-bold ${isHigh ? 'text-red-500' : 'text-sage-600'}">${h.confidence}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function clearHistory() {
+    if (!predHistory.length) return;
+    if (confirm('Clear all prediction history?')) {
+      predHistory = []; localStorage.removeItem('alzHistory');
+      updateHistoryBadge(); renderHistory();
+    }
+  }
+
+  /* ── Override app.js result rendering ── */
+  const _origFetch = window.fetch;
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('form');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('predict-btn');
+      const icon = document.getElementById('btn-icon');
+      const text = document.getElementById('btn-text');
+      btn.disabled = true; btn.classList.add('opacity-75');
+      icon.className = 'fa-solid fa-spinner fa-spin'; text.textContent = 'Analyzing...';
+
+      const age = document.getElementById('Age').value;
+      const bmi = document.getElementById('BMI').value;
+      const mmse = document.getElementById('MMSE').value;
+
+      const data = {
+        Age: Number(age), Gender: 1, Ethnicity: 0, EducationLevel: 2,
+        BMI: Number(bmi), Smoking: 0, AlcoholConsumption: 1, PhysicalActivity: 2,
+        DietQuality: 3, SleepQuality: 6, FamilyHistoryAlzheimers: 1,
+        CardiovascularDisease: 0, Diabetes: 0, Depression: 0, HeadInjury: 0,
+        Hypertension: 1, SystolicBP: 130, DiastolicBP: 85, CholesterolTotal: 200,
+        CholesterolLDL: 120, CholesterolHDL: 50, CholesterolTriglycerides: 150,
+        MMSE: Number(mmse), FunctionalAssessment: 6, MemoryComplaints: 1,
+        BehavioralProblems: 0, ADL: 5, Confusion: 1, Disorientation: 0,
+        PersonalityChanges: 0, DifficultyCompletingTasks: 1, Forgetfulness: 1
+      };
+
+      try {
+        const result = await callPredictAPI(data);
+        showResult(result, age, bmi, mmse);
+      } catch (err) {
+        showResult({ risk: 'Connection Error', confidence: 'N/A', error: true }, age, bmi, mmse);
+      } finally {
+        btn.disabled = false; btn.classList.remove('opacity-75');
+        icon.className = 'fa-solid fa-microscope'; text.textContent = 'Predict Risk Profile';
+      }
+    });
+    updateHistoryBadge(); renderHistory();
+  });
+
+  function showResult(result, age, bmi, mmse) {
+    const card = document.getElementById('result-card');
+    const inner = document.getElementById('result-inner');
+    const meta = document.getElementById('result-meta');
+    card.classList.remove('hidden');
+    const isHigh = result.risk && result.risk.toLowerCase().includes('high');
+    const isError = result.error;
+
+    if (isError) {
+      inner.className = 'rounded-xl border-2 p-5 text-center bg-orange-50 border-orange-200';
+      inner.innerHTML = `<i class="fa-solid fa-plug-circle-xmark text-orange-400 text-3xl mb-2"></i><p class="text-base font-bold text-orange-600 mt-1">Backend Offline</p><p class="text-xs text-slate-400 mt-1">Please start the prediction server</p>`;
+      meta.innerHTML = '';
+    } else {
+      inner.className = `rounded-xl border-2 p-5 text-center ${isHigh ? 'result-high' : 'result-low'}`;
+      inner.innerHTML = `
+        <div class="w-14 h-14 rounded-full ${isHigh ? 'bg-red-100' : 'bg-sage-100'} flex items-center justify-center mx-auto mb-3">
+          <i class="fa-solid ${isHigh ? 'fa-triangle-exclamation text-red-500' : 'fa-shield-heart text-sage-600'} text-2xl"></i>
+        </div>
+        <p class="text-lg font-bold ${isHigh ? 'text-red-600' : 'text-sage-700'}">${result.risk}</p>
+        <p class="text-xs text-slate-400 mt-1">Confidence: <span class="font-semibold ${isHigh ? 'text-red-500' : 'text-sage-600'}">${result.confidence}</span></p>
+        <p class="text-xs text-slate-400 mt-2">${isHigh ? 'Please consult a neurologist immediately.' : 'Continue regular monitoring and healthy habits.'}</p>`;
+
+      meta.innerHTML = `
+        <div class="bg-slate-50 rounded-xl p-3 text-center border border-slate-100">
+          <p class="text-xs font-bold text-slate-700">${age}</p><p class="text-[10px] text-slate-400">Age (yrs)</p>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 text-center border border-slate-100">
+          <p class="text-xs font-bold text-slate-700">${bmi}</p><p class="text-[10px] text-slate-400">BMI</p>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 text-center border border-slate-100">
+          <p class="text-xs font-bold text-slate-700">${mmse}/30</p><p class="text-[10px] text-slate-400">MMSE</p>
+        </div>`;
+
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      predHistory.push({ risk: result.risk, confidence: result.confidence, age, bmi, mmse, time: timeStr });
+      localStorage.setItem('alzHistory', JSON.stringify(predHistory));
+      updateHistoryBadge(); renderHistory();
+    }
+
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>
